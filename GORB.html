@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grizeo Resto Online Booking</title>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-analytics.js";
+import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAKUaDzdsfCS-56fgDFW4bPSqHYspVhDg0",
+  authDomain: "gorb-2.firebaseapp.com",
+  projectId: "gorb-2",
+  storageBucket: "gorb-2.firebasestorage.app",
+  messagingSenderId: "1061398616243",
+  appId: "1:1061398616243:web:9152a7e77fce8c715738c6",
+  measurementId: "G-RX6YM5YZX6"
+};
+
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const db = getFirestore(app);
+
+window.firebaseApp = app;
+window.firebaseAnalytics = analytics;
+window.firebaseDb = db;
+window.firebaseCrud = {
+  addReservation: async (reservationData) => {
+    const ref = await addDoc(collection(db, "reservations"), reservationData);
+    return ref.id;
+  },
+  getReservations: async () => {
+    const snapshot = await getDocs(collection(db, "reservations"));
+    return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+  },
+  updateReservation: async (id, reservationData) => {
+    await updateDoc(doc(db, "reservations", id), reservationData);
+  },
+  deleteReservation: async (id) => {
+    await deleteDoc(doc(db, "reservations", id));
+  }
+};
+
+console.log("Firebase initialized successfully.");
+</script>
+<script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f4f6;">
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+function GrizeoRestoOnlineBooking() {
+const [selectedPack, setSelectedPack] = useState("");
+const [editingId, setEditingId] = useState(null);
+const [reservations, setReservations] = useState([]);
+const [formData, setFormData] = useState({ name: "", email: "", date: "", guests: "" });
+
+const loadReservations = async () => {
+  if (!window.firebaseCrud) return;
+  try {
+    const items = await window.firebaseCrud.getReservations();
+    setReservations(items);
+  } catch (error) {
+    console.error("Error loading reservations:", error);
+  }
+};
+
+useEffect(() => {
+  loadReservations();
+}, []);
+const packs = [
+{
+name: "Silver Pack",
+price: 1500,
+features: ["Table Reservation", "2 Complimentary Drinks", "Standard Dining Area"],
+image:
+"https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=500&auto=format&fit=crop&q=60"
+},
+{
+name: "Gold Pack",
+price: 3000,
+features: ["VIP Table", "4 Complimentary Drinks", "Priority Service"],
+image:
+"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQGNSuYOZIsGUH7ah14PU2GoO2syQZjSvvZRW2KKo9vyrIeTjE4eTOLlyqy&s=10"
+},
+{
+name: "Platinum Pack",
+price: 5000,
+features: ["Private Dining Area", "Unlimited Drinks", "Premium Service"],
+
+image:
+"https://gustonoosa.com.au/wp-content/uploads/GustoPDBanner2-0675.jpg"
+},
+{
+name: "Otaku Pack",
+price: 7000,
+features: ["Private Dining Area", "Unlimited Drinks", "Premium Service", "50\" TV forAnime Marathon"],image:
+"https://cdn.prod.website-files.com/5be7bb74dc46209d37cfe185/6670783f73203c4c3a150146_Meat-On-Ocean-Private-Dining-Santa-Monica-03-Boardroom.jpg"
+}
+];
+const handleChange = (e) => {
+setFormData({ ...formData, [e.target.name]: e.target.value });
+};
+const handleBooking = async (e) => {
+e.preventDefault();
+if (!selectedPack) return alert("Please select a package.");
+
+const reservationData = { ...formData, package: selectedPack, status: "Confirmed" };
+
+try {
+  if (editingId) {
+    await window.firebaseCrud.updateReservation(editingId, reservationData);
+    alert("Reservation Updated!");
+    setEditingId(null);
+  } else {
+    await window.firebaseCrud.addReservation(reservationData);
+    alert("Reservation Booked!");
+  }
+
+  await loadReservations();
+  setFormData({ name: "", email: "", date: "", guests: "" });
+  setSelectedPack("");
+} catch (error) {
+  console.error("Error saving reservation:", error);
+  alert("Failed to save reservation.");
+}
+};
+const handleEdit = (reservation) => {
+setEditingId(reservation.id);
+setFormData({ name: reservation.name, email: reservation.email, date:
+reservation.date, guests: reservation.guests });
+setSelectedPack(reservation.package);
+window.scrollTo({ top: 0, behavior: "smooth" });
+};
+const handleDelete = async (id) => {
+if (window.confirm("Delete this reservation?")) {
+  try {
+    await window.firebaseCrud.deleteReservation(id);
+    await loadReservations();
+  } catch (error) {
+    console.error("Error deleting reservation:", error);
+    alert("Failed to delete reservation.");
+  }
+}
+};
+return (
+<div style={styles.container}>
+<div style={styles.overlay}>
+<header style={styles.header}>
+<h1 style={{ color: "#000" }}>️ Grizeo Resto Online Booking</h1>
+<p style={{ color: "#000" }}>Reserve your dining experience with elegance,
+
+comfort, and premium service.</p>
+</header>
+<section>
+<h2 style={styles.sectionTitle}>Choose Your Dining Package</h2>
+<div style={styles.cardContainer}>
+{packs.map((pack) => (
+<div key={pack.name} style={{ ...styles.card, border: selectedPack ===
+
+pack.name ? "3px solid #d4af37" : "1px solid #ddd" }}>
+
+<img src={pack.image} alt={pack.name} style={styles.cardImage} />
+<h2 style={{ color: "#000", margin: "10px 0" }}>{pack.name}</h2>
+<h1 style={{ color: "#d4af37", margin: "10px 0"
+
+}}>₱{pack.price.toLocaleString()}</h1>
+<ul style={styles.featureList}>
+{pack.features.map((feature, i) => <li key={i} style={{ color: "#000",
+
+marginBottom: "5px" }}>{feature}</li>)}
+
+</ul>
+<button type="button" style={styles.selectButton} onClick={() =>
+
+setSelectedPack(pack.name)}>
+
+{selectedPack === pack.name ? "Selected!" : "Select Package"}
+</button>
+</div>
+))}
+</div>
+</section>
+<section style={styles.bookingSection}>
+<h2 style={styles.sectionTitle}>Reservation Form</h2>
+<form onSubmit={handleBooking} style={styles.form}>
+<input type="text" name="name" placeholder="Full Name"
+
+value={formData.name} onChange={handleChange} required style={styles.input} />
+<input type="email" name="email" placeholder="Email Address"
+value={formData.email} onChange={handleChange} required style={styles.input} />
+
+<input type="date" name="date" value={formData.date}
+onChange={handleChange} required style={styles.input} />
+
+<input type="number" name="guests" placeholder="Number of Guests"
+value={formData.guests} onChange={handleChange} required style={styles.input} />
+
+<input type="text" value={selectedPack} placeholder="Selected Package"
+readOnly style={{ ...styles.input, backgroundColor: "#f5f5f5", color: "#000" }} />
+<button type="submit" style={styles.bookButton}>{editingId ? "UpdateReservation" : "Confirm Reservation"}</button>
+
+</form>
+</section>
+<section style={styles.reservationSection}>
+<h2 style={styles.sectionTitle}>Reservations</h2>
+<div style={styles.tableWrapper}>
+<table style={styles.table}>
+<thead>
+<tr style={{ backgroundColor: "#f0f0f0" }}>
+<th style={styles.tableHeader}>Name</th>
+<th style={styles.tableHeader}>Email</th>
+<th style={styles.tableHeader}>Date</th>
+<th style={styles.tableHeader}>Guests</th>
+<th style={styles.tableHeader}>Package</th>
+<th style={styles.tableHeader}>Status</th>
+<th style={styles.tableHeader}>Actions</th>
+</tr>
+</thead>
+<tbody>
+{reservations.length === 0 ? (
+<tr>
+<td colSpan="7" style={{ textAlign: "center", padding: "20px", color: "#000"
+
+}}>
+
+No reservations yet.
+</td>
+</tr>
+) : (
+reservations.map((r) => (
+<tr key={r.id} style={{ borderBottom: "1px solid #eee" }}>
+<td style={styles.tableCell}>{r.name}</td>
+<td style={styles.tableCell}>{r.email}</td>
+<td style={styles.tableCell}>{r.date}</td>
+<td style={styles.tableCell}>{r.guests}</td>
+<td style={styles.tableCell}>{r.package}</td>
+<td style={{ ...styles.tableCell, color: "#27ae60", fontWeight: "bold"
+
+}}>{r.status}</td>
+
+<td style={styles.tableCell}>
+<button style={styles.editButton} onClick={() =>
+
+handleEdit(r)}>Edit</button>
+
+<button style={styles.deleteButton} onClick={() =>
+
+handleDelete(r.id)}>Delete</button>
+
+</td>
+</tr>
+))
+
+)}
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</div>
+);
+}
+const styles = {
+container: {
+background: "#f4f4f6",
+minHeight: "100vh",
+padding: "20px",
+fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+},
+overlay: {
+backgroundColor: "rgba(255, 255, 255, 0.95)",
+borderRadius: "15px",
+padding: "40px",
+maxWidth: "1200px",
+margin: "0 auto",
+boxShadow: "0 10px 40px rgba(0, 0, 0, 0.1)",
+},
+header: {
+textAlign: "center",
+marginBottom: "40px",
+borderBottom: "3px solid #d4af37",
+paddingBottom: "20px",
+},
+sectionTitle: {
+fontSize: "24px",
+fontWeight: "bold",
+color: "#000",
+marginBottom: "20px",
+textAlign: "center",
+},
+cardContainer: {
+display: "grid",
+gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+gap: "20px",
+marginBottom: "40px",
+},
+card: {
+backgroundColor: "#fff",
+borderRadius: "10px",
+padding: "20px",
+
+textAlign: "center",
+transition: "transform 0.3s, box-shadow 0.3s",
+boxShadow: "0 4px 15px rgba(0, 0, 0, 0.05)",
+display: "flex",
+flexDirection: "column",
+justifyContent: "space-between"
+},
+cardImage: {
+width: "100%",
+height: "150px",
+objectFit: "cover",
+borderRadius: "8px",
+marginBottom: "15px",
+},
+featureList: {
+textAlign: "left",
+fontSize: "14px",
+marginBottom: "15px",
+paddingLeft: "20px"
+},
+selectButton: {
+backgroundColor: "#d4af37",
+color: "#000",
+border: "none",
+padding: "10px 20px",
+borderRadius: "5px",
+cursor: "pointer",
+fontWeight: "bold",
+width: "100%",
+marginTop: "auto"
+},
+bookingSection: {
+marginBottom: "40px",
+backgroundColor: "#f9f9f9",
+padding: "30px",
+borderRadius: "10px",
+},
+form: {
+display: "grid",
+gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+gap: "15px",
+},
+input: {
+padding: "12px",
+border: "1px solid #ddd",
+borderRadius: "5px",
+fontSize: "14px",
+color: "#000",
+
+},
+bookButton: {
+backgroundColor: "#27ae60",
+color: "white",
+border: "none",
+padding: "12px 20px",
+borderRadius: "5px",
+cursor: "pointer",
+fontWeight: "bold",
+gridColumn: "1 / -1",
+},
+reservationSection: {
+marginBottom: "20px",
+},
+tableWrapper: {
+overflowX: "auto",
+borderRadius: "10px",
+boxShadow: "0 2px 10px rgba(0, 0, 0, 0.05)",
+},
+table: {
+width: "100%",
+borderCollapse: "collapse",
+backgroundColor: "#fff",
+},
+tableHeader: {
+color: "#000",
+padding: "12px",
+textAlign: "left",
+borderBottom: "2px solid #ddd"
+},
+tableCell: {
+color: "#000",
+padding: "12px",
+textAlign: "left"
+},
+editButton: {
+backgroundColor: "#3498db",
+color: "white",
+border: "none",
+padding: "6px 12px",
+borderRadius: "4px",
+cursor: "pointer",
+marginRight: "5px",
+fontSize: "12px",
+},
+deleteButton: {
+backgroundColor: "#e74c3c",
+color: "white",
+
+border: "none",
+padding: "6px 12px",
+borderRadius: "4px",
+cursor: "pointer",
+fontSize: "12px",
+},
+};
+// Render the component into our DOM root element
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<GrizeoRestoOnlineBooking />);
+</script>
+</body>
+</html>
